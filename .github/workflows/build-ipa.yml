@@ -1,0 +1,52 @@
+name: Build Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'runtime/GuestApkInbox.hpp'
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
+
+      - name: Show project structure
+        run: ls -la
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build project
+        run: |
+          xcodegen generate
+          xcodebuild -project Nestvane.xcodeproj \
+            -scheme Nestvane \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/Nestvane.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package IPA (unsigned)
+        run: |
+          mkdir -p build/Payload
+          cp -R build/Nestvane.xcarchive/Products/Applications/Nestvane.app build/Payload/
+          cd build
+          zip -r Nestvane-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nestvane-unsigned-ipa
+          path: build/Nestvane-unsigned.ipa
+          retention-days: 30
